@@ -26,8 +26,15 @@ function toNum(v: unknown): number | null {
 }
 
 /**
- * Map the live token payload. The exact shape is [VERIFY] (it 401'd in
- * research), so this is defensive: every field falls back to null or to the
+ * Map the live token payload. Shape VERIFIED live 9 Dec 2026 (Analyst key):
+ * `{ data: { attributes: { name, symbol, price_usd, fdv_usd,
+ * market_cap_usd, total_reserve_in_usd, volume_usd: { h24 }, decimals,
+ * total_supply, normalized_total_supply, image_url, coingecko_coin_id,
+ * launchpad_details }, relationships: { top_pools } }, included: [pool…] }`.
+ * Notes: the reserve field is `total_reserve_in_usd` (NOT `reserve_in_usd`);
+ * `volume_usd` here is h24-only, so multi-window volume still comes from
+ * the top pool; `gt_score` is NOT in this payload — it lives in
+ * /tokens/{address}/info. Every field still falls back to null or to the
  * top pool's value. Never invents a number.
  */
 export function mapTokenDetail(body: unknown, mint: string): ServerTokenDetail | null {
@@ -53,7 +60,7 @@ export function mapTokenDetail(body: unknown, mint: string): ServerTokenDetail |
     priceUsd: pick(toNum(attrs.price_usd), top?.priceUsd ?? null),
     fdvUsd: pick(toNum(attrs.fdv_usd), top?.fdvUsd ?? null),
     marketCapUsd: pick(toNum(attrs.market_cap_usd), top?.marketCapUsd ?? null),
-    reserveInUsd: pick(toNum(attrs.reserve_in_usd), top?.reserveInUsd ?? null),
+    reserveInUsd: pick(toNum(attrs.total_reserve_in_usd), top?.reserveInUsd ?? null),
     volumeUsd: top?.volumeUsd ?? {},
     transactions: top?.transactions ?? {},
     uniqueTradersH24: top?.uniqueTradersH24 ?? null,
@@ -88,7 +95,7 @@ export const onRequest: RadarHandler = async (context) => {
       );
     }
     const asOf = new Date().toISOString();
-    return jsonResponse(toTokenDetail(detail, null, true), 200, "MISS", asOf);
+    return jsonResponse(toTokenDetail(detail, null, true, true), 200, "MISS", asOf);
   }
 
   const tokenUrl = `${cfg.baseUrl}/onchain/networks/solana/tokens/${mint}?include=top_pools`;

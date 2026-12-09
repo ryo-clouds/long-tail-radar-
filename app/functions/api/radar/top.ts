@@ -1,7 +1,9 @@
 // GET /api/radar/top?page=N — top Solana pools by volume.
 // Key-gated upstream (401 verified keyless, API-RESEARCH.md §1.5), so:
 //   - no key  → labelled SAMPLE: the recorded pools sorted by h24 volume
-//   - key set → live GET /onchain/networks/solana/top_pools
+//   - key set → live GET /onchain/networks/solana/pools?sort=h24_volume_usd_desc
+//     (there is NO /top_pools path — it 404s even with a key, verified
+//     9 Dec 2026; the sorted /pools list is the real top-pools endpoint).
 // Response: the frontend's flat RadarListResponse { entries, asOf, cache, tier, sample? }.
 
 import { fetchUpstream, getCoingeckoConfig, mapPoolList, ttlFor } from "../../lib/coingecko";
@@ -26,7 +28,7 @@ export const onRequest: RadarHandler = async (context) => {
     );
   }
 
-  const upstreamUrl = `${cfg.baseUrl}/onchain/networks/solana/top_pools?page=${page}&include=base_token,quote_token,dex`;
+  const upstreamUrl = `${cfg.baseUrl}/onchain/networks/solana/pools?sort=h24_volume_usd_desc&page=${page}&include=base_token,quote_token,dex`;
   const res = await proxyFetch(upstreamUrl, cacheKeyFor(upstreamUrl), {
     cache: cacheStore(),
     inflight,

@@ -17,6 +17,24 @@
 > 6. **Upstream fetch identifies itself honestly** (`User-Agent: Long-Tail-Radar/0.1 (CoinGecko API Hackathon entry; server-side proxy)`, no explicit `Accept` header). Verified 9 Dec 2026: Node's default `undici` UA got keyless 401s from CoinGecko's edge while the product UA got 200s on the same URL — later the origin 401'd keyless list calls from this sandbox IP entirely for ~10 min (quota exhausted), then recovered. Keyless live verification is therefore flaky in this sandbox; `app/scripts/stub-coingecko.ts` serves the recorded payloads as a fake upstream for offline contract checks.
 > 7. **Survival Score formula divergence (needs a Data Analyst / coordinator call):** the server formula (`app/functions/lib/survivalScore.ts`, weights volume-persistence 30 / txns 20 / liquidity 20 / FDV-sanity 15 / age 15, "Too thin" below the $1,000 floor) is canonical for LIVE data, while the frontend's mock adapter scores with its own formula (`app/src/lib/survivalScore.ts`: reserve 30 / volume 25 / activity 25 / age+sanity 20, "Too thin" only below $100). Same inputs, different weights → different numbers (live LIANG 88 Alive vs mock LIANG 86 Alive; CHAROC "Too thin to judge" live vs "Dead 16" mock). One formula must win before the demo video; unifying is a one-file change on either side.
 
+> **Build 1 updates — 10 Dec 2026, ~23:15–23:20 WIB (System Analyst):**
+> 1. **Analyst key landed in the Secure Vault** (`custom.coingecko`, verified working).
+>    Wiring is env-var-only — the proxy already implements it (`getCoingeckoConfig()` in
+>    `app/functions/lib/coingecko.ts`: `COINGECKO_API_ENV=pro` → `pro-api.coingecko.com` +
+>    `x-cg-pro-api-key`). **TBD:** the Backend's probe of whether the vault surrogate
+>    works as the key in the local dev-server — no Backend report on it had landed when
+>    this was written; see DECISIONS.md D6. Do not treat the key as wired until the
+>    Backend confirms.
+> 2. **Megafilter VERIFIED accessible with the Analyst key** (probed 10 Dec via the
+>    connector helper, Pro host): `GET /onchain/pools/megafilter` returns HTTP 200 with
+>    real pools, and `pool_created_hour_min/max` cohort windows return the 7d cohort
+>    (20 pools, all created 2026-12-02). See §4.5 and DECISIONS.md D8–D9.
+> 3. **Leaderboard v1 = 48h cohort** (labelled honestly, 7d/30d gated); the 7d/30d
+>    upgrade swaps megafilter cohort queries behind the same flat response shape once
+>    the key is live in the proxy — needs megafilter pagination (20 pools/page).
+> 4. **Fajar's deployment checklist** (exact env vars + dashboard steps) is §6.4 —
+>    hand it to him verbatim. Full decision record: DECISIONS.md D6–D10.
+
 ## 0. One-paragraph summary
 
 Long Tail Radar is a **read-only Solana token-discovery dashboard**. All data comes from the CoinGecko API (Onchain/DEX API, powered by GeckoTerminal). The insight — the thing the Analytics track judges — is a transparent **Survival Score** (SPEC's "Survival Lens": liquidity retention, volume persistence across 5m→1h→6h→24h, txn activity, pool age, FDV/liquidity) computed from CoinGecko fields, clearly labelled as our own computation, never as a CoinGecko field. There is **no custom Solana program, no RPC node, no wallet signing, no trading**. Solana is used read-only, exactly as the official Long Tail Builder Kit allows ("onchain data" satisfies the Solana requirement). The app is a Vite + React + TypeScript SPA on **Cloudflare Pages**, with a **thin serverless proxy (Pages Functions)** in front of CoinGecko — the proxy exists for exactly two reasons: the API key must never reach the browser, and the rate-limit budget must be shared and cached server-side instead of multiplied per visitor.
@@ -242,7 +260,7 @@ Base URLs and auth (verified against the official Long Tail Builder Kit, `KIT.md
 
 - **What:** survival rate at 7d and 30d, grouped by launchpad/DEX (pool `dex_id` / launchpad attribution from pool + token payloads).
 - **Data:** same pool endpoints as the Radar board (`new_pools`, `pools`, megafilter when the Analyst key exists), aggregated server-side in the proxy. **A static snapshot is acceptable per SPEC** — compute it from one batched fetch, cache it for 1h, and label it with its computation time. The numbers must be real, computed from API data, never fabricated.
-- **Design tension:** `new_pools` only returns pools from the past 48h, so a *live* 7d/30d survival rate cannot be derived from that endpoint alone in one call. Honest options: (a) megafilter with `pool_created_hour_min/max` windows (Analyst+ only) to sample older cohorts; (b) snapshot-and-compare over days (needs KV history — not available in a 6-day build unless snapshots start Day 1); (c) scope the v1 leaderboard to the cohorts the API can actually return (e.g. 48h survival by launchpad) and label the window honestly. **Recommendation: build (a) if the Analyst key lands by Day 3, else (c) — never present a 7d/30d number computed from 48h of data.** The PM decides the final window; the README must state it.
+- **Design tension:** `new_pools` only returns pools from the past 48h, so a *live* 7d/30d survival rate cannot be derived from that endpoint alone in one call. Honest options: (a) megafilter with `pool_created_hour_min/max` windows (Analyst+ only) to sample older cohorts; (b) snapshot-and-compare over days (needs KV history — not available in a 6-day build unless snapshots start Day 1); (c) scope the v1 leaderboard to the cohorts the API can actually return (e.g. 48h survival by launchpad) and label the window honestly. **Build 1 verdict (10 Dec 2026, verified — DECISIONS.md D8–D9): option (a) is feasible.** Megafilter was probed live with the Analyst key (Pro host, via the `custom.coingecko` connector): `GET /onchain/pools/megafilter?networks=solana&sort=h6_trending&reserve_in_usd_min=1000&checks=good_gt_score` → HTTP 200 with real pools (CLAUDIA, created 2026-10-07 — outside the 48h window), and `pool_created_hour_min=168&pool_created_hour_max=720` → HTTP 200, 20 pools all created 2026-12-02 (the 7d cohort). **So: v1 ships (c) — the 48h cohort, labelled honestly, 7d/30d gated — and the 7d/30d upgrade is (a) behind the same flat `LeaderboardResponse` shape once `COINGECKO_API_ENV=pro` is live in the proxy.** The upgrade needs megafilter pagination (20 pools/page) and a Data Analyst minimum-cohort-size call before a rate is shown. **Never present a 7d/30d number computed from 48h of data.** The PM decides the final window; the README must state it.
 
 ---
 
@@ -365,6 +383,44 @@ Three modes, decided at proxy startup:
 
 Local development: builders get their own free Demo key from coingecko.com/en/api (30s, no credit card) — each builder uses their own key locally so nobody shares Fajar's hackathon key in chat or in files.
 
+### 6.4 Cloudflare Pages env-var checklist for Fajar — hand verbatim (Build 1, 10 Dec 2026)
+
+Fajar sets the Analyst key on the deployed demo himself — nobody on the team handles
+the raw key value. The key value comes from his email (the CoinGecko hackathon access
+email). Do exactly these steps, in order:
+
+1. Open the **Cloudflare dashboard** (dash.cloudflare.com) and sign in.
+2. Go to **Workers & Pages** in the left sidebar, then open the **`long-tail-radar`**
+   Pages project.
+3. Open **Settings** (top tabs), then **Environment variables** in the left menu.
+4. Under **Production**, click **Add variable** (or **Edit variables**) and add:
+   - Variable name: `COINGECKO_API_KEY`
+   - Value: paste the Analyst API key from your email (the whole key, no spaces before
+     or after it). **Do not paste it anywhere else — not in chat, not in a screenshot,
+     not in the repo.**
+5. Still under **Production**, add a second variable:
+   - Variable name: `COINGECKO_API_ENV`
+   - Value: `pro` (exactly these three lowercase letters — this tells the proxy to use
+     the Pro host `pro-api.coingecko.com` with the `x-cg-pro-api-key` header).
+6. Switch to the **Preview** environment (same page, environment selector at the top)
+   and repeat steps 4–5 there, with the **same two values**. Preview deployments need
+   the same vars or their preview URLs will serve sample/gated data.
+7. Click **Save**.
+8. **Redeploy** the project so the new variables take effect (env vars apply on the
+   next deployment, not to the already-running one): go to **Deployments**, open the
+   latest production deployment, click **Retry deployment** — or push any new commit
+   to `main`, which auto-deploys.
+9. Tell the team the redeploy is done. The Backend then verifies: the live
+   `/api/radar/token?mint=<a known mint>` returns real detail (no `sample` /
+   `ohlcvGated` flags) and `/api/radar/leaderboard` still returns 200.
+10. If anything looks wrong after the redeploy (sample data still showing, or 500s),
+    check first that `COINGECKO_API_ENV` is exactly `pro` and not `demo` — a `demo`
+    value sends the Analyst key to the wrong host and CoinGecko rejects it.
+
+**Do NOT:** put the key in `wrangler.toml`, in the repo, in a `.env` file that gets
+committed, or in any screenshot/video. If a key is ever committed, rotate it
+immediately and rewrite the git history.
+
 ---
 
 ## 7. Solana usage
@@ -401,7 +457,7 @@ Only after v1 ships and only if the PM re-scopes:
 | Step | Action | Owner / note |
 |---|---|---|
 | 1. Day 1 (first hour) | Create the Cloudflare Pages project from the GitHub repo (`long-tail-radar`), framework preset **Vite**, build command `npm run build`, output directory `dist`. Deploy the scaffold immediately — the URL must exist from hour 1, even if it only renders "coming soon". | Builder. The repo must be **public** (submission requirement) — create it public from the start; do not develop in private and flip it later (commit history is part of "built during the hackathon" evidence). |
-| 2. Day 1 | Set env vars in the Pages dashboard (production + preview): `COINGECKO_API_KEY` (Demo key first; swap to the Analyst key when Fajar provides it), `COINGECKO_API_ENV=demo`. Never put them in `wrangler.toml` or the repo. | Whoever holds the key. The Analyst key itself is Fajar's to claim and hand over — builders never fill the claim form. |
+| 2. Day 1 | Set env vars in the Pages dashboard (production + preview): `COINGECKO_API_KEY` (the Analyst key, set by Fajar himself — verbatim checklist in §6.4), `COINGECKO_API_ENV=pro`. Never put them in `wrangler.toml` or the repo. | Fajar (dashboard step, §6.4) + Backend (verify after redeploy). |
 | 3. Continuous | Every push to `main` auto-deploys production; every PR gets a preview URL. Commit early and often with real messages (the hackathon playbook: large single commits look like a pre-built project — commit history is evidence the work happened 1–15 Dec). | All builders. |
 | 4. Day 3 | Freeze the deploy pipeline: verify the preview URL loads with no key in the bundle (view-source check), the proxy returns `X-Radar-Cache` headers, and a 429 produces the stale banner instead of a blank page. | QA. |
 | 5. Day 5 | Record the demo video **against the deployed URL**, not localhost. Take the 2–4 screenshots from the deployed URL for the README. | PM + builder. |
@@ -510,7 +566,12 @@ Only after v1 ships and only if the PM re-scopes:
 3. **Compare scope** — 2 tokens or up to 4? (Batch endpoints support many; the UI cost is what matters.)
 4. **Watchlist size cap** — suggest max 20 mints (one `tokens/multi` call stays cheap).
 5. **News/insights panel** — in or out? Default: out (first cut, §10).
-6. **Analyst key status** — has Fajar claimed it yet, and when will the key reach the builders? (Needed by Day 3 to verify megafilter before the freeze.)
+6. **Analyst key status — RESOLVED Build 1 (10 Dec 2026):** Fajar's claim landed; the
+   Analyst key is in the Secure Vault (`custom.coingecko`, verified working — see
+   DECISIONS.md D6/D8). Remaining: Fajar sets `COINGECKO_API_KEY` +
+   `COINGECKO_API_ENV=pro` in the Pages dashboard (§6.4 checklist) and the Backend
+   verifies the gated endpoints live in the proxy. The Backend's local-dev vault
+   surrogate probe is still TBD — see D6.
 
 ---
 

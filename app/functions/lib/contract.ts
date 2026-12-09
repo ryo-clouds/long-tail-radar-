@@ -49,9 +49,12 @@ export interface ListMeta {
   sample?: boolean;
 }
 
+/** Lists are ranked by Survival Score descending (coordinator decision D11):
+ * the API contract claims score order, so the proxy sorts — the UI sort in
+ * RadarTable is belt-and-braces only. Ties keep upstream order (stable sort). */
 export function toListResponse(pools: PoolSummary[], meta: ListMeta) {
   return {
-    entries: pools.map(toRadarEntry),
+    entries: pools.map(toRadarEntry).sort((a, b) => b.score - a.score),
     asOf: meta.asOf,
     cache: meta.cache,
     tier: meta.tier,
@@ -97,7 +100,12 @@ export function toOhlcvBars(bars: ServerBar[]): OhlcvBar[] {
 }
 
 /** Server token detail + chart → the frontend's flat TokenDetail. */
-export function toTokenDetail(detail: ServerTokenDetail, ohlcv: ServerBar[] | null, ohlcvGated: boolean): TokenDetail {
+export function toTokenDetail(
+  detail: ServerTokenDetail,
+  ohlcv: ServerBar[] | null,
+  ohlcvGated: boolean,
+  sample = false,
+): TokenDetail {
   const top = detail.topPools[0];
   const entry: RadarEntry = top
     ? toRadarEntry(top)
@@ -133,6 +141,8 @@ export function toTokenDetail(detail: ServerTokenDetail, ohlcv: ServerBar[] | nu
     reserveInUsd: detail.reserveInUsd ?? entry.reserveInUsd,
     ohlcv: ohlcv ? toOhlcvBars(ohlcv) : null,
     ohlcvGated,
+    // Sample flag: set only by the no-key branch (labelled sample data).
+    ...(sample ? { sample: true } : {}),
     // Holders / safety: no verified CoinGecko payload contains them — always null, never invented.
     holders: null,
     safety: null,

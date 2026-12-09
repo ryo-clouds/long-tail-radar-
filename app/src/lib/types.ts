@@ -86,6 +86,8 @@ export interface TokenDetail extends RadarEntry {
   ohlcv: OhlcvBar[] | null
   /** null on Demo tier — the UI shows the honest gated empty state. */
   ohlcvGated: boolean
+  /** True when the proxy served this from mock/sample data (no key). */
+  sample?: boolean
   /** Holders / safety: CoinGecko returns none of this in the verified
    *  payloads, so the field is always null in v1 — never invented. */
   holders: null

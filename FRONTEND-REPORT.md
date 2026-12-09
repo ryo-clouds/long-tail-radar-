@@ -48,3 +48,42 @@ Stack: Vite + React 19 + TypeScript, Tailwind CSS v4, TanStack Query v5, react-r
 2. **No Backend decision recorded yet** on the three ARCHITECTURE divergences (stack/cache-store/detail TTL). Frontend built to ARCHITECTURE §3.2 as instructed; if the Backend settles differently, the only frontend impact would be the proxy base path/TTLs, not the UI.
 3. **API key:** no key was registered or claimed (per instructions). Detail/OHLCV/search stay gated until a Demo key (or Fajar's Analyst key, form closes 12 Dec 23:59 UTC) is wired into the proxy.
 4. **Design review:** FigCraft renders are in `design/` for the coordinator's review gate — the build is implemented from them, but treat the gate as open until the coordinator signs off.
+
+---
+
+# Build 1 — Frontend Report (Frontend Programmer)
+
+**Date:** 9 Dec 2026, ~23:35 WIB (Build 1, same night — a day ahead of the SPEC plan)
+**Status:** OHLCV wired to live data + tier-aware UI fixed + S1/S2 done. Must-items green on the keyed proxy. **Nothing submitted.**
+
+## 1. What changed (all in `app/src/**` — `functions/` untouched)
+
+- **OHLCV chart → live (M3):** no code change was needed to render real bars — `TokenDetail` already rendered `token.ohlcv` when present and showed the `AnalystGated` state only when `ohlcvGated: true`. Verified live: LIANG detail returns `ohlcvGated: false` with 7 real day-bars (closes 0.00000408 → 0.000151), rendered as the sparkline with "OHLCV closes, 7 bars, from the CoinGecko API via our proxy." The gated state now appears ONLY in the genuinely keyless fallback (mock adapter / tier `none`) — verified in mock screenshots.
+- **Tier-aware UI (new `src/lib/tierCopy.ts`, TDD — failing tests first, `tests/tierAwareUi.test.ts`):**
+  - `TokenPage` error copy no longer claims the detail endpoint "needs the API key" — it was shown on *any* error, even keyed. Now neutral.
+  - `CompareView` empty state shows "(In sample mode only the recorded pools are searchable.)" only when the feed actually reports `sample`.
+  - `LeaderboardView` subtitle claims "live CoinGecko pool data" only when the feed is live; sample mode says "sample pool set".
+  - **Leaderboard 7d/30d gated copy fixed:** it said "Needs the Analyst key — currently on the free tier" while the proxy reports tier `pro` — the key IS wired, megafilter is what's missing. Now: "Needs the Analyst megafilter feed, which is not wired into this build yet — the 48h cohort above is the live window."
+  - **Leaderboard rows now sum to n:** the proxy tallies only Alive/Fading/Dead, so a 48h cohort of 14 showed "0 alive · 3 fading · 0 dead" with 11 pools silently missing. The UI now shows the derived remainder ("· 11 too thin to judge") from the proxy's own numbers.
+- **S2 Search (Must green → Should in order; S1 filters already existed in `RadarTable`):** new `src/components/TokenSearch.tsx` on the Radar board — debounced 400ms, min 2 chars, dropdown of up to 5 results linking to token pages. Live search verified in-browser ("bonk" → 5 results with prices + scores) and via API (20 results).
+- **Score parity (D1) re-verified:** frontend mock adapter is still a faithful port — `tests/frontendSurvivalScore.test.ts` asserts LIANG 80 Alive / CHAROC "Too thin to judge" with identical components to the server on the recorded fixture (see the test's note: live-trending LIANG 88 was a different snapshot, not the fixture). Live LIANG now scores 79–85 depending on the snapshot — same formula, moving data, not a disagreement. No retune.
+
+## 2. Verification (fresh evidence, 9 Dec 23:xx WIB)
+
+- `npm test`: **45/45 passed, 8 files** (was 32/32; +7 tier-aware/search tests, +6 Backend `liveMapper` tests). `npm run build`: clean (live build `VITE_USE_MOCK=false`, 327.66 kB JS / 101.53 kB gzip). `npm run typecheck:functions`: clean (one fix: `/// <reference types="vite/client" />` in the new test file — it imports `src/lib/api`, which reads `import.meta.env`). `npm run lint`: 0 errors, 1 warning in `functions/api/radar/search.ts` (unused `cacheKeyFor` import — Backend-owned, pre-existing, not touched).
+- **Keyed proxy verified through my own dev server on `http://127.0.0.1:8792`** (started with the vault Analyst key via the `hsurr:` surrogate — key value never read, printed, or stored; server still running for coordinator inspection; restart: `python3 /tmp/start-keyed-dev.py` then `VITE_USE_MOCK=false npm run build`): trending/new/top all tier `pro`, 20 entries each; token LIANG `ohlcvGated: false`, 7 bars ascending; search `bonk` 20 results; leaderboard 5 rows, `sevenDayGated`/`thirtyDayGated: true`; SOL $62.49–62.57. Lists render sorted by score desc in every tab (D2).
+- **Hygiene:** `coingecko.com` in the bundle = attribution links only (`https://www.coingecko.com`); `api.coingecko` / `x-cg-` / `CG-` = 0 matches in `src/` + `dist/`.
+- **Screenshots** (`app/screenshots/`, supersede the Day-0 set): `live-01` radar board (pro tier, no sample banner), `live-02` search dropdown, `live-03/04` token detail incl. LIANG real OHLCV sparkline, `live-05` leaderboard (fixed rows + gated copy), `live-06/07` compare/watchlist, `live-08` mobile 390px, `live-09` Most-traded tab; `mock-01/04/05/06` keyless-fallback set (sample banner, LIANG 80 Alive / CHAROC 43 Too thin, OHLCV gated state).
+
+## 3. Findings for the coordinator / Backend (not frontend blockers, but read them)
+
+1. **`GET /onchain/networks/solana/top_pools` does not exist — 404 even with the Analyst key** (verified direct via the keyed helper). The proxy's keyed `/api/radar/top` 404'd because of it. The Backend has already fixed it in the working tree (`top.ts` → `/pools?sort=h24_volume_usd_desc`) and the fix is verified live through my server (top tab renders, `live-09-top-tab.png`). Frontend needed no change.
+2. **Upstream was busy during verification:** the board twice rendered from a STALE cache response with the honest amber banner ("Live data is busy — showing data from HH:MM WIB") — correct per ARCH §5.4, but it means the shared key budget is under pressure while Backend verification + my screenshots run concurrently. Worth watching before the demo video.
+3. **Score-reason numbers can differ slightly from the stat cards** on a token page (e.g. LIANG reasons cited FDV $140,367 / liquidity $30,281 while the cards showed FDV $145.1k / reserve $21,470): the score is computed from the top-pool snapshot, the cards from the token payload's `total_reserve_in_usd`. Both real, different fields/times — a Backend mapping note, not a frontend bug.
+4. **If megafilter ever lands, the frontend 7d/30d fallback is a stub** ("Live 7d rates would render here") — the leaderboard response has no 7d/30d rows field, so the contract would need extending first. Flag now so it isn't discovered on packaging day.
+5. **S3 "Fading movers" is blocked, not started:** it needs verdict-flip history (Alive → Fading in 24h) and the proxy keeps no snapshots. Needs a coordinator/Backend call (KV history or cut). S4 share card + S5 tokenized corner not started — queued for the 13 Dec Should-day per SPEC; not attempted tonight to keep a green build green.
+
+## 4. Must / Should status after Build 1
+
+- M1 Radar board ✓ (live, score-sorted, 3 tabs incl. fixed top tab) · M2 score+verdict ✓ (parity-tested) · M3 detail ✓ (live OHLCV) · M4 leaderboard ✓ (live 48h; 7d/30d honestly gated) · M5 watchlist+compare ✓ · M6 rate-limit layer ✓ (stale banner observed live) · M7 hygiene ✓ (attribution everywhere, no keys in bundle; README/video are packaging-day work, 15 Dec)
+- S1 filters ✓ (already in RadarTable) · S2 search ✓ (new board search) · S3 blocked (see §3.5) · S4/S5 not started.

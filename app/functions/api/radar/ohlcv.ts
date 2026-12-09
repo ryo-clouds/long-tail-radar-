@@ -27,7 +27,10 @@ function parseBounded(v: string | null, def: number, min: number, max: number): 
 
 /** Map the live OHLCV payload. GeckoTerminal returns ohlcv_list rows:
  * [timestamp, open, high, low, close, volume]. Defensive: accepts both the
- * nested attributes shape and a bare array. Timestamps are unix seconds. */
+ * nested attributes shape and a bare array. Timestamps are unix seconds.
+ * VERIFIED live 9 Dec 2026: rows arrive NEWEST-FIRST; the mapper normalises
+ * to ascending (oldest first) — the same order as the sample bars and the
+ * order the frontend sparkline plots left-to-right. */
 export function mapOhlcv(body: unknown): ServerBar[] | null {
   let rows: unknown = null;
   if (typeof body === "object" && body !== null) {
@@ -45,6 +48,7 @@ export function mapOhlcv(body: unknown): ServerBar[] | null {
     if (![timestamp, open, high, low, close, volumeUsd].every(Number.isFinite)) continue;
     out.push({ timestamp, open, high, low, close, volumeUsd });
   }
+  out.sort((a, b) => a.timestamp - b.timestamp);
   return out;
 }
 

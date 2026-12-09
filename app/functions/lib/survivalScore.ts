@@ -109,7 +109,10 @@ function txnActivity(input: SurvivalScoreInput): { score: number; reason: string
 function liquidityDepth(reserve: number | null): { score: number; reason: string } {
   if (reserve == null) return { score: 0, reason: "liquidity (reserve) not reported" };
   if (reserve <= 0) return { score: 0, reason: "liquidity (reserve) is $0" };
-  const score = Math.round(20 * Math.min(1, Math.log10(reserve / 100) / 3));
+  // QA fix (Build 1, DATA-BUILD1.md P1): Math.log10(reserve / 100) is
+  // negative for reserve < $100 (e.g. $6 → −8) and nothing clamped it.
+  // Components are 0..their max per the contract — clamp at 0.
+  const score = Math.max(0, Math.round(20 * Math.min(1, Math.log10(reserve / 100) / 3)));
   return { score, reason: `liquidity (reserve) ${fmtUsd(reserve)}` };
 }
 

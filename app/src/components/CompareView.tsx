@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../lib/api'
+import { compareEmptyNote } from '../lib/tierCopy'
 import type { RadarEntry } from '../lib/types'
 import { fmtAge, fmtCompact, fmtPct, fmtUsd } from '../lib/format'
 import { SurvivalBadge } from './SurvivalBadge'
@@ -84,8 +85,8 @@ export function CompareView() {
 
       {picked.length === 0 ? (
         <p className="rounded-md border border-line bg-surface px-4 py-10 text-center text-sm text-muted">
-          Nothing to compare yet — search above and add a token. (In sample mode only the
-          recorded pools are searchable.)
+          Nothing to compare yet — search above and add a token.
+          {compareEmptyNote(data?.sample) ? ` (${compareEmptyNote(data?.sample)})` : ''}
         </p>
       ) : (
         <div className="overflow-x-auto">

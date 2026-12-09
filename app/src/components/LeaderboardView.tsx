@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../lib/api'
+import { MEGAFILTER_GATED_DETAIL, leaderboardSubtitle, tooThinCount } from '../lib/tierCopy'
 import { Attribution } from './Attribution'
 import { AnalystGated, DataErrorState, RateLimitBanner } from './RateLimitBanner'
 import { fmtTimeWib } from '../lib/format'
@@ -20,8 +21,8 @@ export function LeaderboardView() {
       <div>
         <h1 className="text-2xl font-bold">Launchpad Survival Leaderboard</h1>
         <p className="mt-1 text-[13px] text-muted">
-          Which launchpads&rsquo; tokens are still alive — and which are graveyards. Survival
-          rate by DEX/launchpad, computed from live CoinGecko pool data.
+          Which launchpads&rsquo; tokens are still alive — and which are graveyards.{' '}
+          {leaderboardSubtitle(data?.sample)}
         </p>
       </div>
 
@@ -66,6 +67,7 @@ export function LeaderboardView() {
                       </span>
                       <span className="text-[13px] text-muted">
                         n={r.total} · {r.alive} alive · {r.fading} fading · {r.dead} dead
+                        {tooThinCount(r) > 0 ? ` · ${tooThinCount(r)} too thin to judge` : ''}
                       </span>
                       <div className="h-2 min-w-40 flex-1 overflow-hidden rounded-full bg-line">
                         <div
@@ -83,7 +85,7 @@ export function LeaderboardView() {
               <h2 className="font-bold">Survival at 7 days</h2>
               {data.sevenDayGated ? (
                 <div className="mt-2">
-                  <AnalystGated feature="7-day survival rates" />
+                  <AnalystGated feature="7-day survival rates" detail={MEGAFILTER_GATED_DETAIL} />
                 </div>
               ) : (
                 <p className="mt-2 text-sm text-muted">Live 7d rates would render here.</p>
@@ -93,7 +95,7 @@ export function LeaderboardView() {
               <h2 className="font-bold">Survival at 30 days</h2>
               {data.thirtyDayGated ? (
                 <div className="mt-2">
-                  <AnalystGated feature="30-day survival rates" />
+                  <AnalystGated feature="30-day survival rates" detail={MEGAFILTER_GATED_DETAIL} />
                 </div>
               ) : (
                 <p className="mt-2 text-sm text-muted">Live 30d rates would render here.</p>

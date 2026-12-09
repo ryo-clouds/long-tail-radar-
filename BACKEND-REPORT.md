@@ -96,13 +96,33 @@ proxy was adapted from a `{ data, meta }` envelope to flat shapes to match the F
   (`COINGECKO_BASE_URL=http://127.0.0.1:8899/api/v3 npm run dev:node`). (c) Upstream fetch
   sends an honest product `User-Agent`.
 
-## 4. Still mocked pending a key
+## 4. Still mocked pending a key — UPDATED 9 Dec 2026 23:14 WIB (Build 1)
 
-Token detail, OHLCV, search, top pools — all labelled `sample` (or `ohlcvGated`) until a
-key is wired in. Wiring is env-var-only (`COINGECKO_API_KEY` + `COINGECKO_API_ENV` in
-`.env` or the Pages dashboard); no code change. When the key lands, re-verify the gated
-endpoints return 200s and record the real OHLCV/detail payload shapes (currently
-defensive-mapped, `[VERIFY]`).
+**With a key set, nothing is mocked anymore.** Fajar's Analyst key is in the
+Secure Vault (custom.coingecko) and verified working: the vault surrogate
+works as `COINGECKO_API_KEY` in the local dev-server (Build 1 probe — token,
+search, OHLCV, top all 200 live, no `sample` flag, `ohlcvGated: false`). Set
+`COINGECKO_API_KEY` + `COINGECKO_API_ENV=pro` in the Pages dashboard and the
+demo serves fully live data. Wiring is env-var-only; no code change.
+
+Three mapper bugs found and fixed against real payloads in Build 1 (details +
+fixtures in `BACKEND-BUILD1.md`, tests in `app/tests/liveMapper.test.ts`):
+(1) `top.ts` called `/top_pools`, which 404s even with a key — now
+`/pools?sort=h24_volume_usd_desc`; (2) `mapTokenDetail` read
+`reserve_in_usd`, which the token payload does not carry — now
+`total_reserve_in_usd` with top-pool fallback; (3) `mapOhlcv` returned live
+bars newest-first — now sorted ascending like the sample bars. Real payload
+shapes are recorded in `BACKEND-BUILD1.md` §2 (no longer `[VERIFY]`).
+
+**Without a key** (the deployed demo may still run this way), token detail,
+OHLCV, search, and top pools still serve the labelled 9-Dec-2026 sample
+payloads (`sample: true` / `ohlcvGated: true`) — fallback code and labels
+kept intact, re-verified in Build 1.
+
+Still unwired (verified accessible, awaiting a coordinator call): token
+`/info` (GT score, holders, mint/freeze authority — the Survival Score "full"
+mode inputs) and megafilter in the leaderboard route (200 verified with
+`checks=good_gt_score`, no `no_honeypot`).
 
 ## 5. Blockers / decisions needed from the coordinator
 

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import { RadarTable, type Feed } from '../components/RadarTable'
+import { TokenSearch } from '../components/TokenSearch'
 import { Attribution } from '../components/Attribution'
 import { DataErrorState, RateLimitBanner } from '../components/RateLimitBanner'
 import { fmtTimeWib } from '../lib/format'
@@ -30,6 +31,8 @@ export function HomePage() {
           {data?.tier ? ` · ${data.tier} tier` : ''}
         </p>
       </div>
+
+      <TokenSearch />
 
       <RateLimitBanner asOf={data?.asOf ?? null} cache={data?.cache} sample={data?.sample} />
 

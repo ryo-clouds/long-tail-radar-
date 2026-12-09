@@ -1,6 +1,7 @@
 import { useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../lib/api'
+import { TOKEN_ERROR_NOTE } from '../lib/tierCopy'
 import { TokenDetailView } from '../components/TokenDetail'
 import { DataErrorState } from '../components/RateLimitBanner'
 
@@ -17,11 +18,7 @@ export function TokenPage() {
   if (isError) {
     return (
       <div className="space-y-4">
-        <p className="text-sm text-muted">
-          No data for this mint in the current feed — it may be unlisted, too new for the
-          cached lists, or the detail endpoint needs the API key (detail is key-gated,
-          API-RESEARCH §1.5).
-        </p>
+        <p className="text-sm text-muted">{TOKEN_ERROR_NOTE}</p>
         <DataErrorState onRetry={() => refetch()} />
       </div>
     )

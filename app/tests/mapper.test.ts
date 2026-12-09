@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getMockPools } from "../functions/lib/mockData";
-import { toRadarEntry } from "../functions/lib/contract";
+import { toListResponse, toRadarEntry } from "../functions/lib/contract";
 
 // The proxy must emit the FRONTEND's flat RadarEntry shape (app/src/lib/types.ts):
 // flat score/verdict/reasons/scoreLite, `mint` (not baseMint), `symbol`,
@@ -34,5 +34,23 @@ describe("toRadarEntry (frontend contract)", () => {
     expect(e.score).toBeLessThanOrEqual(50);
     expect(e.marketCapUsd).toBeNull(); // null on brand-new pools — never $0
     expect(e.txns.m5?.buys).toBe(2);
+  });
+});
+
+describe("toListResponse (score-desc order — coordinator decision D11)", () => {
+  it("returns entries sorted by Survival Score descending, regardless of input order", () => {
+    const pools = getMockPools();
+    const charoc = pools.find((p) => p.name === "CHAROC / SOL")!;
+    const liang = pools.find((p) => p.name === "LIANG / SOL")!;
+    // Feed CHAROC (low score) first: the response must still lead with LIANG.
+    const res = toListResponse([charoc, liang], {
+      asOf: "2026-12-10T00:00:00.000Z",
+      cache: "MISS",
+      tier: "demo",
+    });
+    expect(res.entries).toHaveLength(2);
+    expect(res.entries[0]!.symbol).toBe("LIANG");
+    expect(res.entries[1]!.symbol).toBe("CHAROC");
+    expect(res.entries[0]!.score).toBeGreaterThan(res.entries[1]!.score);
   });
 });

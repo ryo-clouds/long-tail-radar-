@@ -9,6 +9,35 @@
 
 ---
 
+## Build 1 status (PM — 9 Dec 2026, 23:15 WIB; full plan in BUILD1-PLAN.md)
+
+Day 0 delivered most of the Must scope a day early. Fresh verification
+9 Dec ~23:10 WIB: `npm test` **32/32 passed**, `npm run build` clean.
+
+| Must | Status |
+|---|---|
+| M1 Radar board (score-ranked) | **DONE** — sorts score desc; live keyless lists verified |
+| M2 Survival Score + verdict | **DONE** — server formula canonical (D1), FE mock adapter unified, same weights/floor |
+| M3 Token / pool detail + OHLCV | **IN PROGRESS** — UI built; OHLCV/detail key-gated (labelled sample until key wired) |
+| M4 Launchpad Survival Leaderboard | **IN PROGRESS** — 48h cohort live by DEX; 7d/30d gated (needs Analyst key + megafilter) |
+| M5 Watchlist + compare | **DONE** (mock) — live batch refresh check pending mock flip |
+| M6 Rate-limit-safe data layer | **DONE** — proxy + Cache API + SWR + single-flight; 0 key/host matches in bundle |
+| M7 Submission hygiene | **IN PROGRESS** — attribution + README done; repo public; live demo + video still to do |
+
+**Key update:** Fajar's CoinGecko Analyst API key is now in the Secure Vault
+(verified working). Wiring is Fajar's step: set `COINGECKO_API_KEY` **and**
+`COINGECKO_API_ENV=pro` in the Cloudflare Pages dashboard. Repo is public at
+`ryo-clouds/long-tail-radar-` (trailing hyphen). **Blockers:** mock mode defaults
+on (`VITE_USE_MOCK=true` — must flip to `false` at deploy); local git (1 commit,
+no remote) out of sync with GitHub (2 commits); binary assets
+(`app/screenshots/*.png`, `app/public/logos/geckoterminal-icon.png`,
+`design/*.png`, `design/*.figcraft`) are committed locally but **not on GitHub
+yet** (text-only snapshot; `app/screenshots` path 404s) — binary-capable upload
+needed at finalization. No live demo URL yet. **Verdict: on track for 15 Dec
+packaging.**
+
+---
+
 ## 1. Problem
 
 Solana mints thousands of new tokens a day. A generic screener answers "what is

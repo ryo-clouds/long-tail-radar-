@@ -4,10 +4,12 @@
 // those payloads, or is a labelled derivation of them (OHLCV bars).
 //
 // Everything this module returns is labelled `source: "sample"` by the
-// routes that use it, until a real key is wired in and the proxy serves live
-// detail/OHLCV/search. Key-gated endpoints (token detail, OHLCV, search)
+// routes that use it. Key-gated endpoints (token detail, OHLCV, search)
 // CANNOT return live data keyless — they return these samples instead of a
-// 401 wall, so the UI can be built and demoed against real shapes.
+// 401 wall, so the UI can be built and demoed against real shapes. When
+// COINGECKO_API_KEY is set (Analyst key in the vault, verified working
+// 9 Dec 2026), the proxy serves live data and these samples are only the
+// no-key fallback — they are still needed for a keyless deploy.
 
 import { mapPool } from "./coingecko";
 import type { OhlcvBar, PoolSummary, TokenDetail } from "./types";
@@ -136,7 +138,8 @@ function hashSeed(s: string): number {
 /**
  * Sample OHLCV bars for a mock pool. Derived from the pool's recorded price
  * with a deterministic walk — labelled sample data, NOT real candles.
- * Real OHLCV is key-gated (401 verified) and replaces this when a key lands.
+ * Real OHLCV is key-gated (401 verified keyless) and replaces this when
+ * COINGECKO_API_KEY is set.
  */
 export function getMockOhlcv(poolAddress: string, timeframe: "day" | "hour" | "minute", limit: number): OhlcvBar[] | null {
   const pool = getMockPools().find((p) => p.poolAddress === poolAddress);
@@ -182,4 +185,4 @@ export function searchMockPools(query: string): PoolSummary[] {
 }
 
 export const SAMPLE_NOTE =
-  "Sample data from recorded CoinGecko payloads (9 Dec 2026) — live detail/OHLCV/search need an API key, which is not wired in yet.";
+  "Sample data from recorded CoinGecko payloads (9 Dec 2026) — live detail/OHLCV/search need COINGECKO_API_KEY set; without a key, these samples are served instead.";
