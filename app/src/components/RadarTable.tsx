@@ -196,7 +196,7 @@ export function RadarTable({
       <p className="mt-3 text-[12px] text-muted">
         Ranked by Survival Score, not volume. Reserve is the liquidity proxy (
         <code>reserve_in_usd</code>); the API returns no <code>liquidity_usd</code> field. No
-        holders or safety scores exist in the CoinGecko payloads — they are never shown.
+        holder and safety data (GT Score, top-10 share, authorities) appear on the token page when CoinGecko reports them.
       </p>
     </div>
   )

@@ -15,7 +15,7 @@
 - **Radar board** (`/`) — new Solana pools ranked by Survival Score, not volume; filters for min reserve, DEX, verdict.
 - **Survival Score + verdict** — transparent 0–100 score (Alive / Fading / Dead) with the checkable numbers behind it. Our calculation, not a CoinGecko rating.
 - **Token detail** (`/token/:mint`) — price, FDV/market cap, reserve (liquidity proxy), multi-window volume/txns, price sparkline.
-- **Launchpad Survival Leaderboard** (`/leaderboard`) — survival rate by DEX/launchpad over an honestly-labelled 48h cohort; 7d/30d gated until the Analyst key lands.
+- **Launchpad Survival Leaderboard** (`/leaderboard`) — survival rate by DEX/launchpad over an honestly-labelled 48h cohort, plus 7-day and 30-day cohorts sampled via Analyst megafilter when present (rows with n<5 hidden; gated honestly otherwise).
 - **Compare** (`/compare`) — 2–3 tokens side by side on the same survival metrics.
 - **Watchlist** (`/watchlist`) — localStorage only, max 20 mints, no account.
 
@@ -45,9 +45,10 @@ canonical server formula in `functions/lib/survivalScore.ts` (DECISIONS.md D1),
 so the mock adapter and live data score identically. "Lite" mode on Demo tier
 (no holder data exists in the API payloads):
 
-- **Volume persistence (30 pts):** per-hour rate of the shortest reported volume
-  window vs the longest — collapsing short-window volume = dying. One window
-  only, or a pool younger than 1h → neutral 15.
+- **Volume persistence (30 pts):** per-hour rate of the h1 volume window vs the
+  longest reported window — collapsing recent volume = dying (h1, not m5: a quiet
+  5 minutes must not zero an established pool, DECISIONS.md D13). No window ≥h1
+  besides the longest, or a pool younger than 1h → neutral 15.
 - **Txn activity (20 pts):** log-scaled h24 txn count (0 → 0, ~1,000 → 20).
 - **Liquidity depth (20 pts):** log-scaled `reserve_in_usd` (the liquidity proxy).
 - **FDV / liquidity sanity (15 pts):** ≤5× → 15; 5–20× → 15→8; 20–100× → 8→2; >100× → 0.
@@ -59,7 +60,7 @@ Not a CoinGecko rating, not financial advice, never a "Buy / Avoid" label.
 Recorded fixtures score identically on both sides: LIANG 80 Alive, CHAROC 43
 "Too thin to judge" (see `tests/frontendSurvivalScore.test.ts`).
 
-**Honesty rules enforced by the UI:** `reserve_in_usd` is labelled as the liquidity proxy (the API has no `liquidity_usd` field); `market_cap_usd` null on new pools falls back to `fdv_usd` and says so ("FDV, mcap not yet reported"); holders / safety / rug-scores are never shown because no verified CoinGecko payload contains them; RWA data is not labelled "on Solana" (it is not Solana-scoped).
+**Honesty rules enforced by the UI:** `reserve_in_usd` is labelled as the liquidity proxy (the API has no `liquidity_usd` field); `market_cap_usd` null on new pools falls back to `fdv_usd` and says so ("FDV, mcap not yet reported"); holder count, top-10 share, GT Score and mint/freeze authority are shown on the token page only when the CoinGecko token `/info` payload reports them (null/lite otherwise — never invented); RWA data is not labelled "on Solana" (it is not Solana-scoped).
 
 ## Setup (local)
 
@@ -77,10 +78,10 @@ The proxy lives in `functions/` (Cloudflare Pages Functions). The browser never 
 | `GET /api/radar/trending?page=N` | Live `trending_pools` (works keyless). Flat `{ entries, asOf, cache, tier, sample? }`. |
 | `GET /api/radar/new?page=N` | Live `new_pools` (works keyless, past 48h). Same flat shape. |
 | `GET /api/radar/top?page=N` | Live `top_pools` with a key; labelled sample (recorded pools by h24 volume) without. |
-| `GET /api/radar/token?mint=...` | Flat `TokenDetail`. Live token + OHLCV with a key; labelled sample detail with `ohlcv: null, ohlcvGated: true` without. Invalid mint → 400. |
-| `GET /api/radar/search?q=...` | Flat `RadarEntry[]`. Live with a key; labelled sample filter without. `q` < 2 chars → 400. |
+| `GET /api/radar/token?mint=...` | Flat `TokenDetail`. Live token + OHLCV + token `/info` (holders/safety, full-mode score, cached 1h) with a key; `/info` failure degrades to lite mode, never fatal. Labelled sample detail with `ohlcv: null, ohlcvGated: true` without a key. Invalid mint → 400. |
+| `GET /api/radar/search?q=...` | Flat `RadarEntry[]`. Live with a key; sample filter without, flagged `X-Radar-Sample: true`. `q` < 2 chars → 400. |
 | `GET /api/radar/ohlcv?pool=...&timeframe=day\|hour\|minute&aggregate=1&limit=100` | `{ bars (ms timestamps), asOf, cache, sample? }`. Live with a key; labelled sample bars without. |
-| `GET /api/radar/leaderboard` | Flat `LeaderboardResponse`, 48h cohort by DEX, cached 1h. `sevenDayGated` + `thirtyDayGated` are true — 7d/30d needs an Analyst key + megafilter. |
+| `GET /api/radar/leaderboard` | Flat `LeaderboardResponse`, cached 1h: 48h cohort by DEX, plus `sevenDayRows`/`thirtyDayRows` from megafilter cohorts (pools created 168–192h / 696–720h ago, reserve ≥$1k, ≤3 pages, rows n<5 hidden) when an Analyst (pro) key is wired. `sevenDayGated`/`thirtyDayGated` are false only when cohort rows are present; a 7d/30d rate is never derived from 48h data. |
 | `GET /api/radar/sol` (alias `/api/radar/sol-price`) | Flat `{ usd, change24hPct, asOf }`. Live, keyless. |
 
 Every response carries `X-Radar-Cache: HIT|STALE|MISS` and `X-Radar-Data-As-Of`. On upstream 429/5xx with no cache: `503 + Retry-After`; with stale cache: stale data + `STALE`. Single-flight dedup + stale-while-revalidate. TTLs: lists 60s (120s with no key), detail 60s demo / 30s pro, OHLCV 5 min, leaderboard 1h, SOL price 60s. Monthly guard is a stretch — not built; TTL discipline + shared cache is the budget control.
@@ -91,7 +92,7 @@ Every response carries `X-Radar-Cache: HIT|STALE|MISS` and `X-Radar-Data-As-Of`.
 
 **Wiring a key in:** set `COINGECKO_API_KEY` + `COINGECKO_API_ENV=demo|pro` in `.env` (local) or the Cloudflare Pages dashboard (deployed). No code change. Then re-verify the gated endpoints return 200s and record the real OHLCV/detail payload shapes (currently defensive-mapped, `[VERIFY]`).
 
-**Tests:** `npm test` (32 tests: Survival Score, proxy single-flight/Retry-After, mapper to the frontend contract, leaderboard window honesty, FE format tests) and `npm run typecheck:functions` (`tsconfig.functions.json` — functions + tests + scripts; the SPA build does not cover `functions/`).
+**Tests:** `npm test` (97 tests: Survival Score, proxy single-flight/Retry-After, mapper to the frontend contract, leaderboard window honesty, FE format tests) and `npm run typecheck:functions` (`tsconfig.functions.json` — functions + tests + scripts; the SPA build does not cover `functions/`).
 
 ## Environment variables
 
@@ -101,5 +102,5 @@ See `.env.example` (names only, no values). The key lives in `functions/` (serve
 
 - Demo tier: 30–100 calls/min, 10k/month; lists cached 60s, detail 60s.
 - Token/pool detail, OHLCV, search and watchlist refresh are key-gated (401 without a key) — they show honest gated empty states until a key is wired in.
-- Leaderboard 7d/30d rates need the Analyst key + megafilter; v1 shows the 48h cohort only, labelled as such.
+- Leaderboard 7d/30d cohorts need the Analyst key + megafilter and are sampled among pools still holding ≥$1k reserve at that age (upward-biased vs all launches — labelled in the UI); without them only the 48h cohort shows.
 - No wallet, no trading, no accounts.

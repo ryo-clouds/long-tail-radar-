@@ -18,7 +18,12 @@ export type RadarHandler = (context: RadarContext) => Promise<Response>;
 /** Single-flight map, one per isolate, shared by all radar routes. */
 export const inflight = new Map<string, Promise<ProxyResponse>>();
 
-export function radarHeaders(cache: CacheStatus, asOf: string, retryAfter?: number): Headers {
+export function radarHeaders(
+  cache: CacheStatus,
+  asOf: string,
+  retryAfter?: number,
+  extraHeaders?: Record<string, string>,
+): Headers {
   const h = new Headers({
     "Content-Type": "application/json",
     "X-Radar-Cache": cache,
@@ -26,11 +31,19 @@ export function radarHeaders(cache: CacheStatus, asOf: string, retryAfter?: numb
     "Cache-Control": "no-store",
   });
   if (retryAfter != null) h.set("Retry-After", String(retryAfter));
+  if (extraHeaders) for (const [k, v] of Object.entries(extraHeaders)) h.set(k, v);
   return h;
 }
 
-export function jsonResponse(body: unknown, status: number, cache: CacheStatus, asOf: string, retryAfter?: number): Response {
-  return new Response(JSON.stringify(body), { status, headers: radarHeaders(cache, asOf, retryAfter) });
+export function jsonResponse(
+  body: unknown,
+  status: number,
+  cache: CacheStatus,
+  asOf: string,
+  retryAfter?: number,
+  extraHeaders?: Record<string, string>,
+): Response {
+  return new Response(JSON.stringify(body), { status, headers: radarHeaders(cache, asOf, retryAfter, extraHeaders) });
 }
 
 export function envelope<T>(

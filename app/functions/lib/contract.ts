@@ -62,23 +62,34 @@ export function toListResponse(pools: PoolSummary[], meta: ListMeta) {
   };
 }
 
-/** Internal leaderboard → the frontend's flat LeaderboardResponse. */
+/** Internal leaderboard → the frontend's flat LeaderboardResponse (D16:
+ * 7d/30d megafilter rows; gated flips false ONLY when rows are non-empty). */
 export function toLeaderboardResponse(data: LeaderboardData, asOf: string, sample = false): LeaderboardResponse {
-  return {
-    rows: data.rows.map((r) => ({
+  const mapRows = (rows: LeaderboardData["rows"]) =>
+    rows.map((r) => ({
       dex: r.dex,
       alive: r.alive,
       fading: r.fading,
       dead: r.dead,
       total: r.pools,
       survivalPct: r.survivalRatePct,
-    })),
-    // UI copy: the 48h cohort the new_pools feed supports. 7d/30d are gated.
+    }));
+  const sevenDayRows = mapRows(data.sevenDayRows ?? []);
+  const thirtyDayRows = mapRows(data.thirtyDayRows ?? []);
+  return {
+    rows: mapRows(data.rows),
+    // UI copy: the 48h cohort the new_pools feed supports.
     window: "48h cohort (new_pools feed)",
     asOf,
     ...(sample ? { sample: true } : {}),
-    sevenDayGated: true,
-    thirtyDayGated: true,
+    sevenDayRows,
+    thirtyDayRows,
+    sevenDayPools: data.sevenDayPools ?? 0,
+    thirtyDayPools: data.thirtyDayPools ?? 0,
+    sevenDayNote: data.sevenDayNote ?? "7d cohort needs an Analyst key + megafilter",
+    thirtyDayNote: data.thirtyDayNote ?? "30d cohort needs an Analyst key + megafilter",
+    sevenDayGated: sevenDayRows.length === 0,
+    thirtyDayGated: thirtyDayRows.length === 0,
   };
 }
 
@@ -126,7 +137,7 @@ export function toTokenDetail(
         score: detail.survival?.score ?? 0,
         verdict: detail.survival?.verdict ?? "Too thin to judge",
         reasons: detail.survival?.reasons ?? ["Not enough data reported to score survival"],
-        scoreLite: true,
+        scoreLite: detail.survival?.mode !== "full",
       };
   return {
     ...entry,
@@ -143,8 +154,11 @@ export function toTokenDetail(
     ohlcvGated,
     // Sample flag: set only by the no-key branch (labelled sample data).
     ...(sample ? { sample: true } : {}),
-    // Holders / safety: no verified CoinGecko payload contains them — always null, never invented.
-    holders: null,
-    safety: null,
+    // Holders / safety (D16): from live token /info only; null on
+    // failure/no-key. When present, the route has already recomputed the
+    // top pool's survival in full mode, so score/verdict/reasons/scoreLite
+    // above (via toRadarEntry) reflect it. Never invented.
+    holders: detail.holders ?? null,
+    safety: detail.safety ?? null,
   };
 }

@@ -8,7 +8,9 @@
 //
 // ── Weights (total 100) ───────────────────────────────────────────────
 // 1. Volume persistence ......... 30 — does volume survive across windows?
-//    Per-hour rate of the SHORTEST available window vs the LONGEST one.
+//    Per-hour rate of the h1 window (P2, D13: NOT m5 — a quiet 5 minutes
+//    must not zero an established pool; fallback shortest window >= h1,
+//    neutral 15 when no such window can be compared) vs the LONGEST one.
 //    Collapsing short-window volume = dying. One window only, or a pool
 //    younger than 1h (windows overlap, decay is meaningless) → neutral 15.
 // 2. Txn activity ............... 20 — log-scaled h24 txn count.
@@ -74,8 +76,22 @@ function volumePersistence(input: SurvivalScoreInput, ageHours: number | null): 
     };
   }
   const sorted = [...entries].sort((a, b) => a.hours - b.hours);
-  const recent = sorted[0];
   const longest = sorted[sorted.length - 1];
+  // P2 (D13/D16): recent window is h1 — a quiet 5 minutes (m5=$0) must not
+  // zero persistence on an established pool. Fallback: shortest window
+  // >= h1. If that fallback IS the longest window (only sub-hour windows
+  // plus one longer window, or no >=h1 window at all) there is nothing to
+  // compare against → neutral 15, never a fabricated collapse/holding.
+  const recent = sorted.find((e) => e.hours >= 1);
+  if (!recent || recent === longest) {
+    const reported = sorted.map((e) => e.w).join(", ");
+    return {
+      score: 15,
+      reason: sorted.some((e) => e.w === "h1")
+        ? `h1 volume reported (${fmtUsd(recent?.v ?? 0)}) but no longer window to compare persistence against`
+        : `h1 volume unavailable (only ${reported} reported) — too little window data to judge persistence`,
+    };
+  }
   const recentRate = recent.v / recent.hours;
   const longRate = longest.v / longest.hours;
   if (longRate <= 0) {

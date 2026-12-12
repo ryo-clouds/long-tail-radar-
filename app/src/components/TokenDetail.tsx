@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import type { TokenDetail } from '../lib/types'
 import { fmtAge, fmtCompact, fmtPct, fmtUsd, fmtUsdFull, shortMint } from '../lib/format'
+import { holderSafetyStats } from '../lib/api'
 import { SurvivalBadge } from './SurvivalBadge'
 import { Attribution } from './Attribution'
 import { ChangeSparkline, Sparkline } from './Sparkline'
@@ -15,6 +16,7 @@ export function TokenDetailView({ token }: { token: TokenDetail }) {
       ? token.fdvUsd / token.reserveInUsd
       : null
 
+  const holderSafety = holderSafetyStats(token)
   const stats: [string, string, string?][] = [
     ['FDV', token.fdvUsd !== null ? fmtUsd(token.fdvUsd) : '—'],
     [
@@ -88,10 +90,31 @@ export function TokenDetailView({ token }: { token: TokenDetail }) {
         <p className="mt-3 text-[12px] leading-relaxed text-muted">
           Volume windows — m5 {fmtUsd(token.volumeUsd.m5)} · h1 {fmtUsd(token.volumeUsd.h1)} · h6{' '}
           {fmtUsd(token.volumeUsd.h6)} · h24 {fmtUsd(token.volumeUsd.h24)}. Missing windows mean
-          the API did not report them, not zero volume. Holders, trades and safety data are not
-          returned by the CoinGecko API for this token — they are not shown, never estimated.
+          the API did not report them, not zero volume.
+          {holderSafety
+            ? ' Holder and safety data below are as reported by the CoinGecko token info endpoint.'
+            : ' Holder and safety data were not reported for this token in this snapshot, so they are not shown — never estimated.'}
         </p>
       </div>
+
+      {holderSafety && (
+        <div className="rounded-lg border border-line bg-surface p-4">
+          <h2 className="text-lg font-bold">Holders &amp; safety</h2>
+          <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
+            {holderSafety.map(([k, v]) => (
+              <div key={k} className="rounded-lg border border-line bg-surface p-3">
+                <p className="text-[11px] tracking-wide text-muted uppercase">{k}</p>
+                <p className="num mt-1 text-[15px] font-bold break-words">{v}</p>
+              </div>
+            ))}
+          </div>
+          <p className="mt-3 text-[12px] leading-relaxed text-muted">
+            As reported by the CoinGecko token info endpoint via our proxy. A mint or freeze
+            authority of “none” means no authority was reported for this token; fields the API
+            omitted read “not reported”, never estimated.
+          </p>
+        </div>
+      )}
 
       <div className="rounded-lg border border-line bg-surface p-4">
         <h2 className="text-lg font-bold">Price</h2>

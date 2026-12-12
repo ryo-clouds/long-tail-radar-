@@ -106,7 +106,9 @@ export function getMockTokenDetail(mint: string): TokenDetail | null {
     dex: pool.dex,
     poolAddress: pool.poolAddress,
     poolCreatedAt: pool.poolCreatedAt,
-    gtScore: null, // GT Score is not in any verified payload — never invented.
+    gtScore: null, // GT Score lives in token /info (live only) — never invented in samples.
+    holders: null,
+    safety: null,
     topPools: [pool],
     survival: pool.survival,
     coinGeckoId: isLiang ? "justice-for-liang-jie-cai" : null,

@@ -2,8 +2,9 @@
 // Key-gated upstream (401 verified keyless, API-RESEARCH.md §1.5), so:
 //   - no key  → labelled SAMPLE detail from the recorded payloads, with
 //               ohlcv: null + ohlcvGated: true (the chart needs a key)
-//   - key set → live token detail + live OHLCV (day, 100 bars) in one
-//               response; an OHLCV failure degrades to gated, never fatal.
+//   - key set → live token detail + token /info (holders/safety, full-mode
+//               score, cached 1h) + live OHLCV (day, 100 bars) in one
+//               response; /info or OHLCV failure degrades (lite/gated), never fatal.
 // Response: the frontend's flat TokenDetail (RadarEntry + ohlcv/ohlcvGated/holders/safety).
 // Input is validated (base58 32–44 chars) before anything touches CoinGecko.
 
@@ -14,7 +15,8 @@ import { getMockTokenDetail } from "../../lib/mockData";
 import { cacheKeyFor, proxyFetch } from "../../lib/proxyCore";
 import { cacheStore, errorBody, inflight, jsonResponse, type RadarHandler } from "../../lib/radar";
 import { isBase58Mint } from "../../lib/validate";
-import type { PoolSummary, TokenDetail as ServerTokenDetail } from "../../lib/types";
+import { computeSurvivalScore } from "../../lib/survivalScore";
+import type { PoolSummary, TokenDetail as ServerTokenDetail, TokenHolders, TokenSafety } from "../../lib/types";
 
 function toNum(v: unknown): number | null {
   if (typeof v === "number" && Number.isFinite(v)) return v;
@@ -69,10 +71,45 @@ export function mapTokenDetail(body: unknown, mint: string): ServerTokenDetail |
     poolAddress: top?.poolAddress ?? null,
     poolCreatedAt: top?.poolCreatedAt ?? null,
     gtScore: toNum(attrs.gt_score),
+    holders: null, // populated from /info in the route (D16), never from this payload
+    safety: null,
     topPools,
     survival: top?.survival ?? null,
     coinGeckoId: typeof attrs.coingecko_coin_id === "string" ? attrs.coingecko_coin_id : null,
     categories: [],
+  };
+}
+
+/**
+ * Map token /info (D14/D16). Shape VERIFIED live (BACKEND-BUILD1.md §2):
+ * `{ data: { attributes: { gt_score, mint_authority: "no",
+ * freeze_authority: "no", holders: { count,
+ * distribution_percentage: { top_10: "28.6068", … } } } } }`.
+ * top_10 arrives as a string → number. Missing fields → null, never
+ * invented. Returns null only for a malformed body (no attributes object),
+ * which the route treats like a failed /info call (lite mode).
+ */
+export function mapTokenInfo(body: unknown): { holders: TokenHolders; safety: TokenSafety } | null {
+  if (typeof body !== "object" || body === null) return null;
+  const data = (body as Record<string, unknown>).data;
+  if (typeof data !== "object" || data === null) return null;
+  const attrs = (data as Record<string, unknown>).attributes;
+  if (typeof attrs !== "object" || attrs === null) return null;
+  const a = attrs as Record<string, unknown>;
+  const holdersRaw = (typeof a.holders === "object" && a.holders !== null ? a.holders : {}) as Record<string, unknown>;
+  const dist = (
+    typeof holdersRaw.distribution_percentage === "object" && holdersRaw.distribution_percentage !== null
+      ? holdersRaw.distribution_percentage
+      : {}
+  ) as Record<string, unknown>;
+  const str = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
+  return {
+    holders: { count: toNum(holdersRaw.count), top10SharePct: toNum(dist.top_10) },
+    safety: {
+      gtScore: toNum(a.gt_score),
+      mintAuthority: str(a.mint_authority),
+      freezeAuthority: str(a.freeze_authority),
+    },
   };
 }
 
@@ -118,6 +155,42 @@ export const onRequest: RadarHandler = async (context) => {
   const detail = mapTokenDetail(res.body, mint);
   if (!detail) {
     return jsonResponse(errorBody("UPSTREAM_INVALID", "CoinGecko returned an unexpected response shape"), 502, res.cache, res.asOf);
+  }
+
+  // Token /info (D14/D16): GT score + holders + authorities, cached 1h.
+  // Failure/non-200 degrades to lite mode (holders/safety null) — never fatal.
+  const infoUrl = `${cfg.baseUrl}/onchain/networks/solana/tokens/${mint}/info`;
+  const infoRes = await proxyFetch(infoUrl, cacheKeyFor(infoUrl), {
+    cache: cacheStore(),
+    inflight,
+    fetchUpstream: (url) => fetchUpstream(url, cfg),
+    ttlSeconds: ttlFor("tokenInfo", cfg),
+    onBackground: (p) => context.waitUntil(p),
+  });
+  const info = infoRes.status === 200 ? mapTokenInfo(infoRes.body) : null;
+  if (info) {
+    detail.holders = info.holders;
+    detail.safety = info.safety;
+    detail.gtScore = info.safety.gtScore ?? detail.gtScore;
+    // Recompute the top pool in full mode so score/verdict/reasons/scoreLite
+    // (threaded through toTokenDetail) reflect gtScore + top-10 share.
+    const top = detail.topPools[0];
+    if (top) {
+      top.survival = computeSurvivalScore({
+        poolAddress: top.poolAddress,
+        name: top.name,
+        reserveInUsd: top.reserveInUsd,
+        fdvUsd: top.fdvUsd,
+        marketCapUsd: top.marketCapUsd,
+        poolCreatedAt: top.poolCreatedAt || null,
+        volumeUsd: top.volumeUsd,
+        transactions: top.transactions,
+        uniqueTradersH24: top.uniqueTradersH24,
+        gtScore: info.safety.gtScore,
+        top10HolderSharePct: info.holders.top10SharePct,
+      });
+      detail.survival = top.survival;
+    }
   }
 
   // Chart: second upstream call, cached separately (5 min). Failure degrades to gated.

@@ -43,4 +43,4 @@ export function tooThinCount(row: {
  *  missing is the megafilter feed, so the copy must not claim "currently
  *  on the free tier". Used for both the 7d and 30d boxes. */
 export const MEGAFILTER_GATED_DETAIL =
-  'Needs the Analyst megafilter feed, which is not wired into this build yet — the 48h cohort above is the live window. No data is shown rather than a placeholder.'
+  'Needs the Analyst megafilter feed — when cohort data is unavailable or too small to present, the 48h cohort above is the live window. No data is shown rather than a placeholder.'

@@ -82,6 +82,19 @@ export interface SurvivalScoreResult {
   label: string;
 }
 
+/** Holder data from token /info (D16). Fields null when /info omits them. */
+export interface TokenHolders {
+  count: number | null;
+  top10SharePct: number | null;
+}
+
+/** Safety data from token /info (D16). Authorities are upstream strings ("no"/address). */
+export interface TokenSafety {
+  gtScore: number | null;
+  mintAuthority: string | null;
+  freezeAuthority: string | null;
+}
+
 export interface TokenDetail {
   mint: string;
   name: string | null;
@@ -98,6 +111,9 @@ export interface TokenDetail {
   poolAddress: string | null;
   poolCreatedAt: string | null;
   gtScore: number | null;
+  /** From live token /info only (D16); null on failure/no-key (lite mode). */
+  holders: TokenHolders | null;
+  safety: TokenSafety | null;
   topPools: PoolSummary[];
   survival: SurvivalScoreResult | null;
   /** Listed-coin enrichment (from /coins/solana/contract/{mint}) when available. */
@@ -153,4 +169,14 @@ export interface LeaderboardData {
   windowEnd: string;
   computedAt: string;
   poolsConsidered: number;
+  /** Megafilter cohorts (D16): rows hidden per-DEX when total < 5 (D14 min-n).
+   * Empty/absent → gated in the contract; never derived from 48h data. */
+  sevenDayRows?: LeaderboardRow[];
+  thirtyDayRows?: LeaderboardRow[];
+  /** Cohort pools sampled (after dedupe), even when all rows are hidden. */
+  sevenDayPools?: number;
+  thirtyDayPools?: number;
+  /** Honest labelling for each cohort (window sampled, or why gated). */
+  sevenDayNote?: string;
+  thirtyDayNote?: string;
 }

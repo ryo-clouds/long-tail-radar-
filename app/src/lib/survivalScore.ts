@@ -7,7 +7,8 @@
 // then port it here so mock and live agree.
 //
 // Weights (total 100):
-//   volume persistence 30 / txn activity 20 / liquidity depth 20 /
+//   volume persistence 30 (recent window h1, P2/D13 — not m5) /
+//   txn activity 20 / liquidity depth 20 /
 //   FDV-liquidity sanity 15 / pool age 15.
 //   Floor $1,000 — below it (or unknown reserve) the verdict is
 //   "Too thin to judge" and the score caps at 50.
@@ -94,8 +95,23 @@ function volumePersistence(
     }
   }
   const sorted = [...entries].sort((a, b) => a.hours - b.hours)
-  const recent = sorted[0]
   const longest = sorted[sorted.length - 1]
+  // P2 (D13/D16): recent window is h1 — a quiet 5 minutes (m5=$0) must not
+  // zero persistence on an established pool. Fallback: shortest window
+  // >= h1. If that fallback IS the longest window (only sub-hour windows
+  // plus one longer window, or no >=h1 window at all) there is nothing to
+  // compare against → neutral 15, never a fabricated collapse/holding.
+  // Identical logic to functions/lib/survivalScore.ts (D1 parity).
+  const recent = sorted.find((e) => e.hours >= 1)
+  if (!recent || recent === longest) {
+    const reported = sorted.map((e) => e.w).join(', ')
+    return {
+      score: 15,
+      reason: sorted.some((e) => e.w === 'h1')
+        ? `h1 volume reported (${fmtUsd(recent?.v ?? 0)}) but no longer window to compare persistence against`
+        : `h1 volume unavailable (only ${reported} reported) — too little window data to judge persistence`,
+    }
+  }
   const recentRate = recent.v / recent.hours
   const longRate = longest.v / longest.hours
   if (longRate <= 0) {

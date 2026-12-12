@@ -18,11 +18,12 @@ export function TokenSearch() {
 
   const { data, isFetching } = useQuery({
     queryKey: ['search', debounced],
-    queryFn: () => api.search(debounced),
+    queryFn: () => api.searchWithMeta(debounced),
     enabled: debounced.length >= 2,
     staleTime: 60_000,
   })
-  const results = data ?? []
+  const results = data?.entries ?? []
+  const sample = data?.sample ?? false
   const open = debounced.length >= 2
 
   return (
@@ -43,7 +44,13 @@ export function TokenSearch() {
               No matches — try a symbol, name, or mint address.
             </p>
           ) : (
-            results.slice(0, 5).map((e) => (
+            <>
+              {sample && (
+                <p className="border-b border-line px-3 py-2 text-[12px] text-muted">
+                  Sample results — live search needs an API key.
+                </p>
+              )}
+              {results.slice(0, 5).map((e) => (
               <Link
                 key={e.poolAddress}
                 to={`/token/${e.mint}`}
@@ -57,7 +64,8 @@ export function TokenSearch() {
                   {e.priceUsd !== null ? fmtUsd(e.priceUsd) : '—'} · score {e.score}
                 </span>
               </Link>
-            ))
+              ))}
+            </>
           )}
         </div>
       )}

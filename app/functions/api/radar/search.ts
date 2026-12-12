@@ -7,7 +7,7 @@
 import { fetchUpstream, getCoingeckoConfig, mapPoolList } from "../../lib/coingecko";
 import { toRadarEntry } from "../../lib/contract";
 import { searchMockPools } from "../../lib/mockData";
-import { cacheKeyFor, proxyFetch } from "../../lib/proxyCore";
+import { proxyFetch } from "../../lib/proxyCore";
 import { cacheStore, errorBody, inflight, jsonResponse, type RadarHandler } from "../../lib/radar";
 import { parseSearchQuery } from "../../lib/validate";
 
@@ -20,7 +20,10 @@ export const onRequest: RadarHandler = async (context) => {
 
   if (!cfg.hasKey) {
     const asOf = new Date().toISOString();
-    return jsonResponse(searchMockPools(q).map(toRadarEntry), 200, "MISS", asOf);
+    // D15/D16: flat array has no envelope for a sample flag — header carries it.
+    return jsonResponse(searchMockPools(q).map(toRadarEntry), 200, "MISS", asOf, undefined, {
+      "X-Radar-Sample": "true",
+    });
   }
 
   const upstreamUrl = `${cfg.baseUrl}/onchain/search/pools?query=${encodeURIComponent(q)}&network=solana&page=1&include=base_token,quote_token,dex`;

@@ -88,10 +88,15 @@ export interface TokenDetail extends RadarEntry {
   ohlcvGated: boolean
   /** True when the proxy served this from mock/sample data (no key). */
   sample?: boolean
-  /** Holders / safety: CoinGecko returns none of this in the verified
-   *  payloads, so the field is always null in v1 — never invented. */
-  holders: null
-  safety: null
+  /** Holders / safety (D16): populated only from live token /info.
+   *  Null on failure/no-key (lite mode) — never invented. Individual
+   *  fields may still be null when /info omits them. */
+  holders: { count: number | null; top10SharePct: number | null } | null
+  safety: {
+    gtScore: number | null
+    mintAuthority: string | null
+    freezeAuthority: string | null
+  } | null
 }
 
 export interface LeaderboardRow {
@@ -109,9 +114,21 @@ export interface LeaderboardResponse {
   window: string
   asOf: string
   sample?: boolean
-  /** 7d/30d rates need the Analyst key + megafilter. */
+  /** 7d/30d rates need the Analyst key + megafilter. Each flag flips
+   *  false ONLY when its rows array below is non-empty (D16). */
   sevenDayGated: boolean
   thirtyDayGated: boolean
+  /** 7-day cohort rows (pools created 168–192h ago, megafilter).
+   *  Absent/empty when gated — never derived from the 48h rows. */
+  sevenDayRows?: LeaderboardRow[]
+  /** 30-day cohort rows (pools created 696–720h ago, megafilter). */
+  thirtyDayRows?: LeaderboardRow[]
+  /** Cohort n sampled (pools) behind sevenDayRows / thirtyDayRows. */
+  sevenDayPools?: number
+  thirtyDayPools?: number
+  /** Honest labelling for each cohort, as reported by the proxy. */
+  sevenDayNote?: string
+  thirtyDayNote?: string
 }
 
 export interface SolPrice {

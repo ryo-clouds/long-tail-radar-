@@ -161,6 +161,9 @@ deployed demo must build with `VITE_USE_MOCK=false`, or it shows only the
 - Pre-push checks: branch head `fc79493…` = sync-record head (no
   divergence); new paths confirmed absent remotely; manifest 91 files,
   all UTF-8, 817 KB (limit 16 MiB), no binaries, no sync record.
-- New commit SHA: _recorded in the sync record after push; see the
-  coordinator's final report to the parent._
+- New commit SHA: `64f50a126fb1c4eb7b1f55979abbe801f61777292087b4b144abb0bfa4eca68a`
+  (verified on GitHub: `main` HEAD, message "Long Tail Radar — Build 1:
+  Analyst key wired, live token detail/OHLCV/search, mapping fixes,
+  tier-aware UI + search (60/60 tests)", 2026-12-09T16:27:15Z). Sync record
+  updated (2 entries, 91 paths in the new entry).
 - Binary assets excluded (see §5.2) — they are NOT in this commit.

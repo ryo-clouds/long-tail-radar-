@@ -233,3 +233,24 @@ The Backend asked for a coordinator call before the demo video. Decision:
   fallback, so it is recorded as a known limitation, not fixed in Build 1.
   If the fallback ever becomes user-facing, add an `X-Radar-Sample` header.
 - **Owner:** Coordinator (recorded); Backend (if ever fixed).
+
+## D16. Day 3 contract extension — /info fields + 7d/30d rows + search sample header (12 Dec 2026, coordinator, per D7)
+
+- **TokenDetail:** `holders` becomes `{ count: number|null, top10SharePct: number|null } | null`
+  and `safety` becomes `{ gtScore: number|null, mintAuthority: string|null,
+  freezeAuthority: string|null } | null` (flat-shape extension, fields already reserved).
+  Populated only from live token `/info`; null on failure/no-key (lite mode, never fatal).
+  When gtScore/top10 present, Survival Score recomputes in full mode (`scoreLite:false`).
+  `/info` cached 1h (`ttlFor("tokenInfo")`).
+- **LeaderboardResponse:** adds optional `sevenDayRows` / `thirtyDayRows`
+  (`LeaderboardRow[]`), `sevenDayPools` / `thirtyDayPools` (cohort n sampled), and
+  `sevenDayNote` / `thirtyDayNote` (honest labelling). Rows with total n<5 are hidden
+  server-side (D14 minimum-n). `sevenDayGated`/`thirtyDayGated` flip false ONLY when
+  the corresponding rows array is non-empty. Cohorts: 7d = pools created 168–192h ago,
+  30d = 696–720h ago, megafilter `networks=solana&sort=pool_created_at_desc&
+  reserve_in_usd_min=1000&include=base_token,quote_token,dex`, NO `checks=good_gt_score`,
+  paginate up to 3 pages/cohort. No-key/Demo/megafilter failure → gated true, 48h rows only.
+  Hard rule unchanged: never a 7d/30d number from 48h data.
+- **Search D15:** no-key sample search sets `X-Radar-Sample: true` header; FE surfaces it.
+- **P2 mechanics:** volume persistence recent window = h1 (fallback: shortest window
+  ≥h1; if none besides sub-hour windows, neutral 15). Identical in both survivalScore files.
