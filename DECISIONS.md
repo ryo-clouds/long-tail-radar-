@@ -254,3 +254,17 @@ The Backend asked for a coordinator call before the demo video. Decision:
 - **Search D15:** no-key sample search sets `X-Radar-Sample: true` header; FE surfaces it.
 - **P2 mechanics:** volume persistence recent window = h1 (fallback: shortest window
   ≥h1; if none besides sub-hour windows, neutral 15). Identical in both survivalScore files.
+
+## D17. Day 3 / Build 2 results (12 Dec 2026, coordinator)
+
+- All D16 items shipped and verified live at https://long-tail-radar.pages.dev
+  (Wrangler deploy https://9216fe07.long-tail-radar.pages.dev): P2 h1 persistence
+  (both formula files), token `/info` full mode (LIANG live: holders 1,386,
+  top-10 29.64%, GT Score 68.94, mint/freeze authority "no", `scoreLite:false`),
+  megafilter leaderboard (7d: n=60 sampled, pump-fun 1/58 Alive = 2%; 30d: n=60,
+  pumpswap 1/21 = 5%, pump-fun 0/36; both gated flags false with rows present),
+  D15 `X-Radar-Sample` header + FE surfacing. Tests 97/97, typecheck/build/lint clean.
+  GitHub snapshot pushed (100 text files). Detail: BUILD2-REPORT.md.
+- SA flags resolved: full-mode trigger stays OR (gtScore OR top10, existing formula);
+  n<5 hiding scoped to 7d/30d rows only; `*Pools` = sampled before hiding;
+  leaderboard cache key bumped to `leaderboard:v2`.

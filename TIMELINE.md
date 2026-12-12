@@ -12,7 +12,7 @@ Hard deadline: Wed 16 Dec 2026, 06:59 WIB (15 Dec 23:59 UTC). Results 22 Dec 202
 ## Milestones
 - [x] Day 0 (9 Dec) — spec, architecture, scaffold, 32/32 tests.
 - [x] Build 1 (9 Dec) — Analyst key wired, live token detail/OHLCV/search, 60/60 tests, deployed live.
-- [ ] **Sat 12 Dec — Day 3 / Build 2** (pulled forward from 13 Dec for buffer). Deferred items: P2 (approved), token /info wiring, megafilter 7d/30d leaderboard (D14: drop good_gt_score, sort pool_created_at_desc, paginate, min n=5). D15 search sample-flag if fixable. Cron `long-tail-day3-work-20261212` dispatches the coordinator at ~09:00 WIB. Deploy via Wrangler after; verify live.
+- [x] **Sat 12 Dec — Day 3 / Build 2** (pulled forward from 13 Dec for buffer). Deferred items: P2 (approved), token /info wiring, megafilter 7d/30d leaderboard (D14: drop good_gt_score, sort pool_created_at_desc, paginate, min n=5). D15 search sample-flag if fixable. Cron `long-tail-day3-work-20261212` dispatches the coordinator at ~09:00 WIB. Deploy via Wrangler after; verify live.
 - [ ] **Sun 13 Dec** — buffer / Build 2 overflow if needed.
 - [ ] **Mon 14 Dec — QA + feature freeze.** Full QA on Build 2/3. No new features after today, bug fixes only.
 - [ ] **Tue 15 Dec — Packaging + demo video.** README, 2–4 screenshots/GIFs, demo video (max 3 min), upload 15 binary assets to GitHub. Fajar reviews the package. Do NOT submit until parent verifies the full package.
