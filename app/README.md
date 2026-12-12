@@ -6,9 +6,23 @@
 
 ## Demo
 
-- Live demo: _(Cloudflare Pages URL — added on deploy)_
-- Demo video (≤3 min): _(added on packaging day)_
+- Live demo: https://long-tail-radar.pages.dev
+- Repository: https://github.com/ryo-clouds/long-tail-radar-
+- Demo video (≤3 min): public YouTube/Loom/X URL pending upload. A 69.4-second
+  captioned draft is prepared at `../demo/long-tail-radar-demo.mp4`; it is a
+  labelled slideshow draft, not a live screen recording.
 - Track: Analytics, Data & Media — Long Tail: a CoinGecko API Hackathon on Solana
+
+## Screenshots / GIF
+
+Fresh Build 2 captures are still required before submission. The existing
+9 Dec screenshots predate the live 7d/30d leaderboard rows and token
+holders/safety card, so they must not be presented as final Build 2 evidence.
+Required final set: radar board, leaderboard 7d/30d, token detail
+holders/safety, and compare/watchlist at 1440px, plus 768px and 390px checks.
+See `../DEMO-ASSETS.md` for the draft GIF/video inventory and exact gaps.
+Binary files still need GitHub web upload; the text snapshot route cannot carry
+PNG/GIF/MP4 assets.
 
 ## What it does
 

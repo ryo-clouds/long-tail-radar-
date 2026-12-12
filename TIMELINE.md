@@ -5,21 +5,22 @@ Live demo: https://long-tail-radar.pages.dev (deployed via Wrangler direct deplo
 Repo: ryo-clouds/long-tail-radar- (SHA-256; text-only snapshots via GitHub connector).
 Hard deadline: Wed 16 Dec 2026, 06:59 WIB (15 Dec 23:59 UTC). Results 22 Dec 2026.
 
-## Status (10 Dec 00:57 WIB)
-- Build 1 LIVE with real data (trending, SOL $61.83, search bonk). Env vars set in dashboard (COINGECKO_API_KEY + COINGECKO_API_ENV=pro, Production + Preview).
-- Binary assets (15 files: screenshots, design PNGs, .figcraft, logo) NOT on GitHub yet — upload at finalization (15 Dec).
+## Status (12 Dec 2026, packaging pulled forward)
+- Build 2 LIVE with real CoinGecko data at https://long-tail-radar.pages.dev; fresh QA 97/97, typecheck/build/lint clean, live endpoints 200, tier pro, no sample flags (`QA-FINAL-20261212.md`).
+- Master Ryo pulled packaging/submit prep forward on 12 Dec: submission copy/script (`SUBMISSION-PACKAGE.md`), draft GIF/video (`DEMO-ASSETS.md`), repo/security audit (`REPO-SECURITY-AUDIT-20261212.md`).
+- Remaining blockers: fresh Build 2 screenshots 1440/768/390 (existing shots are 9 Dec pre-Build2), binary upload to GitHub via web/fresh clone (28 existing binaries + final assets; connector snapshot is UTF-8-only), public video upload URL, X handles/approval, and Master Ryo's Superteam submit click. Nothing submitted yet.
 
 ## Milestones
 - [x] Day 0 (9 Dec) — spec, architecture, scaffold, 32/32 tests.
 - [x] Build 1 (9 Dec) — Analyst key wired, live token detail/OHLCV/search, 60/60 tests, deployed live.
 - [x] **Sat 12 Dec — Day 3 / Build 2** (pulled forward from 13 Dec for buffer). Deferred items: P2 (approved), token /info wiring, megafilter 7d/30d leaderboard (D14: drop good_gt_score, sort pool_created_at_desc, paginate, min n=5). D15 search sample-flag if fixable. Cron `long-tail-day3-work-20261212` dispatches the coordinator at ~09:00 WIB. Deploy via Wrangler after; verify live.
-- [ ] **Sun 13 Dec** — buffer / Build 2 overflow if needed.
-- [ ] **Mon 14 Dec — QA + feature freeze.** Full QA on Build 2/3. No new features after today, bug fixes only.
-- [ ] **Tue 15 Dec — Packaging + demo video.** README, 2–4 screenshots/GIFs, demo video (max 3 min), upload 15 binary assets to GitHub. Fajar reviews the package. Do NOT submit until parent verifies the full package.
+- [x] **Sat 12 Dec — packaging pulled forward.** QA final, submission package, draft demo assets, repo/security audit. Fresh screenshots + binary/video upload remain.
+- [x] **QA + feature freeze pulled to 12 Dec.** App QA PASS; screenshot evidence FAIL until fresh Build 2 captures. Bug fixes only.
+- [ ] **Packaging finish (ASAP, before submit).** Fresh 2–4 screenshots/GIF, public demo video URL, binary assets on GitHub, README video URL. Parent verifies full package.
 - [ ] **Wed 16 Dec — Submit.** Internal deadline 05:00 WIB; hard deadline 06:59 WIB. Submit to Superteam Earn after parent verification. Results 22 Dec.
 
 ## Fajar's action items
-- None for Long Tail until 15 Dec (review the package). The team handles Day 3, QA, packaging, and submit.
+- Review package; provide/confirm X handles; upload or approve upload of demo video; GitHub web-upload binaries if parent browser cannot; click Superteam submit after parent verification.
 - Do NOT click dashboard "Retry deployment" (re-runs the broken Git clone). Deploys go via Wrangler from the team.
 
 ## Reminders set (one-time, main chat)

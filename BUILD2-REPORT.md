@@ -103,10 +103,14 @@ score-desc verified; leaderboard as above; search `bonk` 20 live entries, no
 
 ## Remaining risks / next steps
 
-- **Mon 14 Dec:** QA + feature freeze (bug fixes only after). Full QA pass on
-  Build 2 incl. 1440/768/390 screenshots of new leaderboard/token sections.
-- **Tue 15 Dec:** packaging + demo video; README already states shipped windows;
-  15 binary assets still to upload to GitHub at finalization; parent verifies.
+- **12 Dec packaging pulled forward:** QA final PASS for app/API (97/97,
+  typecheck/build/lint clean, live endpoints 200/no sample); submission package,
+  draft GIF/video, and repo/security audit prepared. Screenshot evidence is the
+  blocker: all existing shots are 9 Dec pre-Build2 and no 768px shot exists, so
+  fresh 1440/768/390 captures of leaderboard/token sections are still required.
+- **Before submit:** public video URL, fresh screenshots/GIF in README/form,
+  binary assets uploaded to GitHub via web/fresh clone (28 existing binaries;
+  connector snapshot is UTF-8-only), parent verification.
 - **Wed 16 Dec 06:59 WIB:** Superteam Earn submission deadline — **not**
   submitted; needs Master Ryo/parent verification first.
 - Cohort rates will move as windows roll; 7d/30d Alive share near zero is
